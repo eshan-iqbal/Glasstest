@@ -21,14 +21,13 @@ import { invoices } from '@/lib/data';
 import type { Invoice, InvoiceLineItem } from '@/lib/types';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
-import { Printer, Download, Edit } from 'lucide-react';
+import { Printer, Download, Edit, MoreVertical } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { DotsVerticalIcon } from '@radix-ui/react-icons';
 
 
 const statusColors: Record<Invoice['status'], string> = {
