@@ -327,28 +327,37 @@ export function InvoiceForm() {
               Add Line Item
             </Button>
           </CardContent>
-          <CardFooter className="flex flex-col items-end p-6 bg-muted/50">
-            <div className="w-full max-w-xs space-y-2">
-              <div className="flex justify-between">
-                <span>Subtotal</span>
-                <span>${subtotal.toFixed(2)}</span>
-              </div>
-              <div className="flex justify-between">
-                <span>Tax ({tax}%)</span>
-                <span>${taxAmount.toFixed(2)}</span>
-              </div>
-              <div className="flex justify-between">
-                <span>Discount ({discount}%)</span>
-                <span>-${discountAmount.toFixed(2)}</span>
-              </div>
-              <Separator />
-              <div className="flex justify-between font-bold text-lg">
-                <span>Total</span>
-                <span>${total.toFixed(2)}</span>
-              </div>
-            </div>
-          </CardFooter>
         </Card>
+        
+        <Card>
+          <CardHeader>
+            <CardTitle>Summary</CardTitle>
+          </CardHeader>
+          <CardContent>
+             <div className="flex flex-col items-end">
+                <div className="w-full max-w-xs space-y-2">
+                  <div className="flex justify-between">
+                    <span>Subtotal</span>
+                    <span>${subtotal.toFixed(2)}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>Tax ({tax}%)</span>
+                    <span>${taxAmount.toFixed(2)}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>Discount ({discount}%)</span>
+                    <span>-${discountAmount.toFixed(2)}</span>
+                  </div>
+                  <Separator />
+                  <div className="flex justify-between font-bold text-lg">
+                    <span>Total</span>
+                    <span>${total.toFixed(2)}</span>
+                  </div>
+                </div>
+              </div>
+          </CardContent>
+        </Card>
+
 
         <Card>
           <CardHeader>
