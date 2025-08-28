@@ -17,9 +17,10 @@ import { useState } from 'react';
 
 interface AddClientDialogProps {
   onAddClient: (client: Omit<Client, 'id'>) => void;
+  triggerButton?: React.ReactNode;
 }
 
-export function AddClientDialog({ onAddClient }: AddClientDialogProps) {
+export function AddClientDialog({ onAddClient, triggerButton }: AddClientDialogProps) {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -43,7 +44,7 @@ export function AddClientDialog({ onAddClient }: AddClientDialogProps) {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button>Add Client</Button>
+        {triggerButton || <Button>Add Client</Button>}
       </DialogTrigger>
       <DialogContent className="sm:max-w-[425px]">
         <DialogHeader>

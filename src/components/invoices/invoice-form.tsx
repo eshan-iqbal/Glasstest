@@ -28,7 +28,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { clients } from '@/lib/data';
+import { clients as initialClients } from '@/lib/data';
 import { CalendarIcon, Trash } from 'lucide-react';
 import {
   Popover,
@@ -42,6 +42,9 @@ import { Textarea } from '../ui/textarea';
 import { Separator } from '../ui/separator';
 import { useToast } from '@/hooks/use-toast';
 import { useRouter } from 'next/navigation';
+import { useState } from 'react';
+import { AddClientDialog } from '../clients/add-client-dialog';
+import type { Client } from '@/lib/types';
 
 const lineItemSchema = z.object({
   description: z.string().min(1, 'Description is required.'),
@@ -53,7 +56,9 @@ const invoiceFormSchema = z.object({
   clientId: z.string().min(1, 'Client is required.'),
   date: z.date({ required_error: 'Invoice date is required.' }),
   dueDate: z.date({ required_error: 'Due date is required.' }),
-  lineItems: z.array(lineItemSchema).min(1, 'At least one line item is required.'),
+  lineItems: z
+    .array(lineItemSchema)
+    .min(1, 'At least one line item is required.'),
   notes: z.string().optional(),
   tax: z.coerce.number().min(0).optional().default(0),
   discount: z.coerce.number().min(0).optional().default(0),
@@ -64,12 +69,16 @@ type InvoiceFormValues = z.infer<typeof invoiceFormSchema>;
 export function InvoiceForm() {
   const { toast } = useToast();
   const router = useRouter();
+  const [clients, setClients] = useState<Client[]>(initialClients);
+
   const form = useForm<InvoiceFormValues>({
     resolver: zodResolver(invoiceFormSchema),
     defaultValues: {
       date: new Date(),
       lineItems: [{ description: '', quantity: 1, rate: 0 }],
       tax: 18,
+      discount: 0,
+      notes: '',
     },
   });
 
@@ -77,27 +86,34 @@ export function InvoiceForm() {
     control: form.control,
     name: 'lineItems',
   });
-  
-  const onSubmit = (data: InvoiceFormValues) => {
-    console.log(data);
-    toast({
-        title: "Invoice Created",
-        description: "The new invoice has been successfully created."
-    })
-    router.push('/invoices');
-  };
-  
-  const subtotal = form.watch('lineItems').reduce((acc, item) => {
-    const quantity = typeof item.quantity === 'number' ? item.quantity : 0;
-    const rate = typeof item.rate === 'number' ? item.rate : 0;
-    return acc + quantity * rate;
-  }, 0);
 
+  const lineItems = form.watch('lineItems');
   const tax = form.watch('tax') || 0;
   const discount = form.watch('discount') || 0;
+
+  const subtotal = lineItems.reduce((acc, item) => {
+    const quantity = item.quantity || 0;
+    const rate = item.rate || 0;
+    return acc + quantity * rate;
+  }, 0);
   const taxAmount = subtotal * (tax / 100);
   const discountAmount = subtotal * (discount / 100);
   const total = subtotal + taxAmount - discountAmount;
+
+  const addClient = (client: Omit<Client, 'id'>) => {
+    const newClient = { ...client, id: (clients.length + 1).toString() };
+    setClients([newClient, ...clients]);
+    form.setValue('clientId', newClient.id);
+  };
+
+  const onSubmit = (data: InvoiceFormValues) => {
+    console.log(data);
+    toast({
+      title: 'Invoice Created',
+      description: 'The new invoice has been successfully created.',
+    });
+    router.push('/invoices');
+  };
 
   return (
     <Form {...form}>
@@ -110,33 +126,39 @@ export function InvoiceForm() {
             </CardDescription>
           </CardHeader>
           <CardContent className="grid gap-6 md:grid-cols-2">
-            <FormField
-              control={form.control}
-              name="clientId"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Client</FormLabel>
-                  <Select
-                    onValueChange={field.onChange}
-                    defaultValue={field.value}
-                  >
-                    <FormControl>
-                      <SelectTrigger>
-                        <SelectValue placeholder="Select a client" />
-                      </SelectTrigger>
-                    </FormControl>
-                    <SelectContent>
-                      {clients.map((client) => (
-                        <SelectItem key={client.id} value={client.id}>
-                          {client.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+            <div className="space-y-2">
+              <FormField
+                control={form.control}
+                name="clientId"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Client</FormLabel>
+                    <Select
+                      onValueChange={field.onChange}
+                      defaultValue={field.value}
+                      value={field.value}
+                    >
+                      <FormControl>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select a client" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {clients.map((client) => (
+                          <SelectItem key={client.id} value={client.id}>
+                            {client.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <AddClientDialog onAddClient={addClient} triggerButton={
+                 <Button type="button" variant="link" className="p-0 h-auto">Add new client</Button>
+              } />
+            </div>
             <div className="grid grid-cols-2 gap-4">
               <FormField
                 control={form.control}
@@ -260,16 +282,24 @@ export function InvoiceForm() {
                       <FormItem className="w-32">
                         <FormLabel>Rate</FormLabel>
                         <FormControl>
-                          <Input type="number" placeholder="100.00" {...field} />
+                          <Input
+                            type="number"
+                            placeholder="100.00"
+                            {...field}
+                          />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
                     )}
                   />
-                  <div className="w-32 text-right font-medium">
+                  <div className="w-32 text-right">
                     <FormLabel>Amount</FormLabel>
-                    <div className="py-2">
-                      ${(form.watch(`lineItems.${index}.quantity`) * form.watch(`lineItems.${index}.rate`)).toFixed(2)}
+                    <div className="py-2 font-medium">
+                      $
+                      {(
+                        (lineItems[index]?.quantity || 0) *
+                        (lineItems[index]?.rate || 0)
+                      ).toFixed(2)}
                     </div>
                   </div>
 
@@ -285,15 +315,17 @@ export function InvoiceForm() {
                 </div>
               ))}
             </div>
-             <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="mt-4"
-                onClick={() => append({ description: '', quantity: 1, rate: 0 })}
-              >
-                Add Line Item
-              </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="mt-4"
+              onClick={() =>
+                append({ description: '', quantity: 1, rate: 0 })
+              }
+            >
+              Add Line Item
+            </Button>
           </CardContent>
           <CardFooter className="flex flex-col items-end p-6 bg-muted/50">
             <div className="w-full max-w-xs space-y-2">
@@ -319,52 +351,56 @@ export function InvoiceForm() {
         </Card>
 
         <Card>
-            <CardHeader>
-                <CardTitle>Additional Details</CardTitle>
-            </CardHeader>
-            <CardContent className="grid gap-6 md:grid-cols-2">
-                <FormField
-                    control={form.control}
-                    name="notes"
-                    render={({ field }) => (
-                        <FormItem>
-                        <FormLabel>Notes</FormLabel>
-                        <FormControl>
-                            <Textarea
-                            placeholder="Thank you for your business."
-                            className="resize-none"
-                            {...field}
-                            />
-                        </FormControl>
-                        <FormMessage />
-                        </FormItem>
-                    )}
-                />
-                <div className="space-y-4">
-                  <FormField
-                      control={form.control}
-                      name="tax"
-                      render={({ field }) => (
-                          <FormItem>
-                              <FormLabel>Tax (%)</FormLabel>
-                              <FormControl><Input type="number" {...field} /></FormControl>
-                              <FormMessage />
-                          </FormItem>
-                      )}
-                  />
-                   <FormField
-                      control={form.control}
-                      name="discount"
-                      render={({ field }) => (
-                          <FormItem>
-                              <FormLabel>Discount (%)</FormLabel>
-                              <FormControl><Input type="number" {...field} /></FormControl>
-                              <FormMessage />
-                          </FormItem>
-                      )}
-                  />
-                </div>
-            </CardContent>
+          <CardHeader>
+            <CardTitle>Additional Details</CardTitle>
+          </CardHeader>
+          <CardContent className="grid gap-6 md:grid-cols-2">
+            <FormField
+              control={form.control}
+              name="notes"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Notes</FormLabel>
+                  <FormControl>
+                    <Textarea
+                      placeholder="Thank you for your business."
+                      className="resize-none"
+                      {...field}
+                    />
+                  </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+            <div className="space-y-4">
+              <FormField
+                control={form.control}
+                name="tax"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Tax (%)</FormLabel>
+                    <FormControl>
+                      <Input type="number" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="discount"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Discount (%)</FormLabel>
+                    <FormControl>
+                      <Input type="number" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
+          </CardContent>
         </Card>
 
         <div className="flex justify-end gap-2">
