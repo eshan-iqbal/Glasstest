@@ -238,7 +238,9 @@ export function InvoicesTable() {
                   })}
               </DropdownMenuContent>
             </DropdownMenu>
-            <Button>Create Invoice</Button>
+            <Button asChild>
+              <Link href="/invoices/new">Create Invoice</Link>
+            </Button>
           </div>
         </div>
         <div className="rounded-md border">

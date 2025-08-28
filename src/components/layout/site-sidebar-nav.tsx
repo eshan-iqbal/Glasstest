@@ -28,7 +28,7 @@ export function SiteSidebarNav() {
       <div className="flex-1">
         <nav className="grid items-start px-2 text-sm font-medium lg:px-4">
           {navLinks.map(({ href, label, icon: Icon }) => {
-            const isActive = pathname === href;
+            const isActive = pathname === href || (href.length > 1 && pathname.startsWith(href));
             return (
               <Link
                 key={href}
@@ -46,8 +46,8 @@ export function SiteSidebarNav() {
         </nav>
       </div>
       <div className="mt-auto p-4">
-        <Button size="sm" className="w-full">
-          Create Invoice
+        <Button size="sm" className="w-full" asChild>
+          <Link href="/invoices/new">Create Invoice</Link>
         </Button>
       </div>
     </>
